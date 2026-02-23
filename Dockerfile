@@ -1,0 +1,19 @@
+FROM python:3.12-slim-bookworm
+
+# Install email-oauth2-proxy (core dependencies only; no GUI required)
+RUN pip install --no-cache-dir emailproxy
+
+# Create the config directory that will be used as a volume
+RUN mkdir -p /config
+
+# Copy the entrypoint script
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+# Expose the config directory as a volume so the user can mount their config file
+VOLUME ["/config"]
+
+# Common IMAP, POP and SMTP proxy ports
+EXPOSE 1993 1995 1587 2993 2995 2465
+
+ENTRYPOINT ["/entrypoint.sh"]
