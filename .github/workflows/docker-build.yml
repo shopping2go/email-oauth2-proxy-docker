@@ -1,0 +1,161 @@
+name: Build and Push Docker Image
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate version tags
+        id: version
+        run: |
+          DATE_TAG=$(date +'%Y-%m-%d')
+          echo "date_tag=$DATE_TAG" >> $GITHUB_OUTPUT
+          echo "Tags: latest, $DATE_TAG"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build local test image for verification
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: email-oauth2-proxy-docker-test:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          platforms: linux/amd64
+
+      - name: Verify image starts correctly
+        run: |
+          echo "🧪 Verifying image can start..."
+          docker run --rm email-oauth2-proxy-docker-test:latest python -m emailproxy --version 2>/dev/null || \
+          docker run --rm email-oauth2-proxy-docker-test:latest python -c "import emailproxy; print('emailproxy OK')"
+          echo "✅ Image verified!"
+
+      - name: Build and push Docker image to both registries
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/shopping2go/email-oauth2-proxy-docker:latest
+            ghcr.io/shopping2go/email-oauth2-proxy-docker:${{ github.sha }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/email-oauth2-proxy-docker:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/email-oauth2-proxy-docker:${{ steps.version.outputs.date_tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          platforms: linux/amd64,linux/arm64
+
+      - name: Update Docker Hub description
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          echo "📝 Updating Docker Hub README..."
+
+          HUB_TOKEN=$(curl -s -H "Content-Type: application/json" \
+            -X POST \
+            -d "{\"username\":\"${DOCKERHUB_USERNAME}\",\"password\":\"${DOCKERHUB_TOKEN}\"}" \
+            https://hub.docker.com/v2/users/login/ | jq -r .token)
+
+          if [ -z "$HUB_TOKEN" ] || [ "$HUB_TOKEN" = "null" ]; then
+            echo "❌ Failed to acquire Docker Hub token — check DOCKERHUB_TOKEN secret"
+            exit 0
+          fi
+
+          README_CONTENT=$(jq -Rs . < README.md)
+
+          RESPONSE=$(curl -s -w "\n%{http_code}" \
+            -X PATCH \
+            -H "Authorization: JWT ${HUB_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "{\"full_description\":${README_CONTENT}}" \
+            "https://hub.docker.com/v2/repositories/${DOCKERHUB_USERNAME}/email-oauth2-proxy-docker/")
+
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | head -n-1)
+
+          if [ "$HTTP_CODE" = "200" ]; then
+            echo "✅ Docker Hub README updated successfully"
+          elif [ "$HTTP_CODE" = "403" ]; then
+            echo "⚠️  HTTP 403 — token lacks write permission to update repository descriptions."
+            echo "   Create a new token at https://hub.docker.com/settings/security with Read, Write, Delete access."
+            echo "   Alternatively update the description manually at:"
+            echo "   https://hub.docker.com/repository/docker/${DOCKERHUB_USERNAME}/email-oauth2-proxy-docker/general"
+          else
+            echo "⚠️  HTTP $HTTP_CODE"
+            echo "$BODY"
+          fi
+        continue-on-error: true
+
+      - name: Make GHCR package public
+        env:
+          GH_TOKEN: ${{ secrets.GHCR_PAT || secrets.GITHUB_TOKEN }}
+        run: |
+          PACKAGE_NAME="email-oauth2-proxy-docker"
+          OWNER="shopping2go"
+
+          if [ -z "${{ secrets.GHCR_PAT }}" ]; then
+            echo "⚠️  No GHCR_PAT secret found — using GITHUB_TOKEN (may have limited permissions)"
+          fi
+
+          sleep 10
+
+          if gh api --method PATCH \
+            -H "Accept: application/vnd.github+json" \
+            "/orgs/$OWNER/packages/container/$PACKAGE_NAME" \
+            -f visibility='public' 2>/dev/null || \
+             gh api --method PATCH \
+            -H "Accept: application/vnd.github+json" \
+            "/users/$OWNER/packages/container/$PACKAGE_NAME" \
+            -f visibility='public' 2>/dev/null; then
+            echo "✅ Visibility set to public"
+          fi
+
+          sleep 3
+
+          CURRENT_VISIBILITY="unknown"
+          if RESPONSE=$(gh api "/orgs/$OWNER/packages/container/$PACKAGE_NAME" 2>/dev/null); then
+            CURRENT_VISIBILITY=$(echo "$RESPONSE" | jq -r '.visibility // "unknown"')
+          elif RESPONSE=$(gh api "/users/$OWNER/packages/container/$PACKAGE_NAME" 2>/dev/null); then
+            CURRENT_VISIBILITY=$(echo "$RESPONSE" | jq -r '.visibility // "unknown"')
+          fi
+
+          if [ "$CURRENT_VISIBILITY" = "public" ]; then
+            echo "✅ Package is PUBLIC"
+          else
+            echo "❌ Package is PRIVATE — set it manually at:"
+            echo "   https://github.com/orgs/$OWNER/packages/container/$PACKAGE_NAME/settings"
+          fi
+
+      - name: Display published tags
+        run: |
+          echo "✅ Published to GHCR: latest, ${{ github.sha }}"
+          echo "✅ Published to Docker Hub: latest, ${{ steps.version.outputs.date_tag }}"

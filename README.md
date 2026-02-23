@@ -10,7 +10,13 @@ Copy `emailproxy.config` to a directory on your host (e.g., `/path/to/config/`),
 
 The config file must be named `emailproxy.config` and placed inside the directory that you mount at `/config`.
 
-### 2. Run with Docker Compose
+### 2. Build the image locally
+
+```bash
+docker build -t email_oauth2_proxy_docker .
+```
+
+### 3. Run with Docker Compose
 
 Edit `docker-compose.yml` to set the correct host path for the config volume and the ports you need, then run:
 
@@ -18,7 +24,7 @@ Edit `docker-compose.yml` to set the correct host path for the config volume and
 docker compose up -d
 ```
 
-### 3. Run with Docker
+### 4. Run with Docker
 
 ```bash
 docker run -d \
@@ -32,12 +38,6 @@ docker run -d \
     -p 1993:1993 \
     -p 1587:1587 \
     email_oauth2_proxy_docker
-```
-
-### 4. Build the image locally
-
-```bash
-docker build -t email_oauth2_proxy_docker .
 ```
 
 ## Configuration volume
@@ -70,6 +70,7 @@ To reload the configuration file without restarting the container, send a SIGHUP
 | `2993` | IMAP | Gmail |
 | `2995` | POP | Gmail |
 | `2465` | SMTP | Gmail |
+| `8080` | HTTP | OAuth redirect for `LOCAL_SERVER_AUTH` |
 
 Only expose the ports you actually need; remove unused entries from `docker-compose.yml` or the `docker run` command.
 
@@ -77,7 +78,7 @@ Only expose the ports you actually need; remove unused entries from `docker-comp
 
 When running in `--no-gui` mode, accounts must be authorised before the proxy can function. Use one of the following approaches:
 
-- **`LOCAL_SERVER_AUTH=true`** - The proxy starts a temporary web server to receive the OAuth redirect. Visit the authorisation URL printed in the logs, authenticate, and the proxy captures the token automatically. For the default sample config (`redirect_uri = http://localhost`), map port `80:80` so the OAuth provider can reach the container. If you prefer a different host port (for example `8080:80`), update `redirect_uri` and/or `redirect_listen_address` in your config to match.
+- **`LOCAL_SERVER_AUTH=true`** - The proxy starts a temporary web server to receive the OAuth redirect. Visit the authorisation URL printed in the logs, authenticate, and the proxy captures the token automatically. Map port `8080:8080` and ensure `redirect_uri = http://localhost:8080` is set in your config (this is the default in the sample `emailproxy.config`).
 - **`EXTERNAL_AUTH=true`** - The proxy prints an authorisation URL to the logs. Open it in a browser, authenticate, then copy the final redirect URL from the browser address bar and paste it back into the container standard input via `docker attach emailproxy`.
 - **Pre-authorised config** - If the `emailproxy.config` file already contains cached tokens (from a previous GUI-mode authorisation), no interaction is needed.
 

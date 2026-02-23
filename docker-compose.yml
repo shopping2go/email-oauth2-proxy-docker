@@ -12,6 +12,8 @@ services:
       - "2993:2993"
       - "2995:2995"
       - "2465:2465"
+      # Uncomment the line below when using LOCAL_SERVER_AUTH for OAuth redirects
+      # - "8080:8080"
     environment:
       LOGFILE: "true"
       DEBUG: "false"
