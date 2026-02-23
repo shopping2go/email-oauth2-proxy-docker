@@ -55,8 +55,10 @@ jobs:
       - name: Verify image starts correctly
         run: |
           echo "🧪 Verifying image can start..."
-          docker run --rm email-oauth2-proxy-docker-test:latest python -m emailproxy --version 2>/dev/null || \
-          docker run --rm email-oauth2-proxy-docker-test:latest python -c "import emailproxy; print('emailproxy OK')"
+          docker run --rm --entrypoint python \
+            email-oauth2-proxy-docker-test:latest -m emailproxy --version 2>/dev/null || \
+          docker run --rm --entrypoint python \
+            email-oauth2-proxy-docker-test:latest -c "import emailproxy; print('emailproxy OK')"
           echo "✅ Image verified!"
 
       - name: Build and push Docker image to both registries
