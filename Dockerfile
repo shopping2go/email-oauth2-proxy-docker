@@ -1,7 +1,7 @@
-FROM python:3.12-slim-bookworm
+FROM python:3.12-slim-trixie
 
 # Install email-oauth2-proxy (core dependencies only; no GUI required)
-RUN pip install --no-cache-dir emailproxy
+RUN pip install --no-cache-dir emailproxy==2025.10.4
 
 # Create the config directory that will be used as a volume
 RUN mkdir -p /config

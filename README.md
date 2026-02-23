@@ -77,7 +77,7 @@ Only expose the ports you actually need; remove unused entries from `docker-comp
 
 When running in `--no-gui` mode, accounts must be authorised before the proxy can function. Use one of the following approaches:
 
-- **`LOCAL_SERVER_AUTH=true`** - The proxy starts a temporary web server to receive the OAuth redirect. Visit the authorisation URL printed in the logs, authenticate, and the proxy captures the token automatically. Map port `8080:80` (or adjust `redirect_uri` / `redirect_listen_address` in your config) if the container is not directly reachable.
+- **`LOCAL_SERVER_AUTH=true`** - The proxy starts a temporary web server to receive the OAuth redirect. Visit the authorisation URL printed in the logs, authenticate, and the proxy captures the token automatically. For the default sample config (`redirect_uri = http://localhost`), map port `80:80` so the OAuth provider can reach the container. If you prefer a different host port (for example `8080:80`), update `redirect_uri` and/or `redirect_listen_address` in your config to match.
 - **`EXTERNAL_AUTH=true`** - The proxy prints an authorisation URL to the logs. Open it in a browser, authenticate, then copy the final redirect URL from the browser address bar and paste it back into the container standard input via `docker attach emailproxy`.
 - **Pre-authorised config** - If the `emailproxy.config` file already contains cached tokens (from a previous GUI-mode authorisation), no interaction is needed.
 
