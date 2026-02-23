@@ -52,11 +52,21 @@ jobs:
           cache-to: type=gha,mode=max
           platforms: linux/amd64
 
+      - name: Create minimal config for verification
+        run: |
+          mkdir -p ${{ github.workspace }}/config
+          printf '[Email OAuth 2.0 Proxy configuration file]\n\n[Server setup]\n\n[Account setup]\n' \
+            > ${{ github.workspace }}/config/emailproxy.config
+
       - name: Verify image starts correctly
         run: |
           echo "🧪 Verifying image can start..."
-          docker run --rm email-oauth2-proxy-docker-test:latest python -m emailproxy --version 2>/dev/null || \
-          docker run --rm email-oauth2-proxy-docker-test:latest python -c "import emailproxy; print('emailproxy OK')"
+          docker run --rm \
+            -v ${{ github.workspace }}/config:/config \
+            email-oauth2-proxy-docker-test:latest python -m emailproxy --version 2>/dev/null || \
+          docker run --rm \
+            -v ${{ github.workspace }}/config:/config \
+            email-oauth2-proxy-docker-test:latest python -c "import emailproxy; print('emailproxy OK')"
           echo "✅ Image verified!"
 
       - name: Build and push Docker image to both registries
