@@ -13,9 +13,11 @@ A Docker container running [Email OAuth 2.0 Proxy](https://github.com/simonrob/e
 
 ### 1. Prepare your configuration file
 
-Copy `emailproxy.config` to a directory on your host (e.g., `/path/to/config/`), then edit it to add your email server and account details. See the [upstream sample config](https://github.com/simonrob/email-oauth2-proxy/blob/main/emailproxy.config) for full documentation and provider-specific examples.
+The image ships with a default `emailproxy.config` template. On the **first start** the container automatically copies this template to your mounted `/config` directory if no config file is found there yet. Edit the created file to add your email server and account details. See the [upstream sample config](https://github.com/simonrob/email-oauth2-proxy/blob/main/emailproxy.config) for full documentation and provider-specific examples.
 
-The config file must be named `emailproxy.config` and placed inside the directory that you mount at `/config`.
+> **Important:** Always mount a host directory (or a named Docker volume) at `/config`. Without a volume mount the config file is stored only inside the ephemeral container layer and all changes — including OAuth tokens written by the proxy — will be lost when the container is stopped or removed.
+
+The config file must be named `emailproxy.config` and the file lives inside the directory mounted at `/config`.
 
 ### 2. Build the image locally
 
@@ -51,11 +53,13 @@ docker run -d \
 
 ## 📂 Configuration volume
 
-Mount a directory from your host to `/config` inside the container. The directory must contain a file named `emailproxy.config`.
+Mount a directory from your host to `/config` inside the container. This is **required** to persist your configuration (including OAuth tokens) across container restarts and upgrades.
 
 | Host path | Container path | Description |
 |-----------|---------------|-------------|
-| `/path/to/config/` | `/config` | Directory containing `emailproxy.config` |
+| `/path/to/config/` | `/config` | Directory where `emailproxy.config` and optional credential/log files are stored |
+
+On the **first start** the container seeds `/config/emailproxy.config` from the built-in default template if the file does not already exist. On every **subsequent start** the existing file is left untouched, so any changes you make — and any tokens the proxy writes — are preserved.
 
 To reload the configuration file without restarting the container, send a SIGHUP signal to the container process directly via your container runtime.
 

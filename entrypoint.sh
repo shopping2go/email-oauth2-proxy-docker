@@ -2,11 +2,14 @@
 set -e
 
 CONFIG_FILE="/config/emailproxy.config"
+DEFAULT_CONFIG="/default/emailproxy.config"
 
 if [ ! -f "$CONFIG_FILE" ]; then
-    echo "ERROR: Configuration file not found at $CONFIG_FILE" >&2
-    echo "Please mount a volume containing emailproxy.config at /config" >&2
-    exit 1
+    echo "No config found at $CONFIG_FILE — seeding default template from image."
+    cp "$DEFAULT_CONFIG" "$CONFIG_FILE"
+    echo "Default config copied to $CONFIG_FILE."
+    echo "Edit it to add your email server and account details."
+    echo "Mount /config as a Docker volume to persist your configuration across container restarts."
 fi
 
 args=(--no-gui --config-file "$CONFIG_FILE")
