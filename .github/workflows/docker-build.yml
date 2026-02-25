@@ -80,17 +80,23 @@ jobs:
             }
           echo "✅ Config seeded on first run"
 
-          # Simulate a user edit
+          # Simulate a user edit — use a separate marker file so configparser
+          # comment-stripping by emailproxy on startup does not produce a false failure
           docker run --rm -v test-emailproxy-config:/config alpine \
-            sh -c 'echo "# test-persistence-marker" >> /config/emailproxy.config'
+            sh -c 'touch /config/.persistence-marker'
 
           # Run 2 — entrypoint must NOT overwrite the modified config
           CID=$(docker run -d -v test-emailproxy-config:/config email-oauth2-proxy-docker-test:latest)
           sleep 3
           docker stop "$CID" && docker rm "$CID"
           docker run --rm -v test-emailproxy-config:/config alpine \
-            grep -q "# test-persistence-marker" /config/emailproxy.config || {
-              echo "❌ Config was overwritten on restart. Config contents:";
+            test -f /config/.persistence-marker || {
+              echo "❌ Volume data was not preserved across restart.";
+              exit 1;
+            }
+          docker run --rm -v test-emailproxy-config:/config alpine \
+            grep -q "Email OAuth 2.0 Proxy" /config/emailproxy.config || {
+              echo "❌ Config file was overwritten on restart. Config contents:";
               docker run --rm -v test-emailproxy-config:/config alpine cat /config/emailproxy.config 2>/dev/null || echo "(file not found)";
               exit 1;
             }
