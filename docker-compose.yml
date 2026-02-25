@@ -4,7 +4,10 @@ services:
     container_name: emailproxy
     restart: unless-stopped
     volumes:
-      - /path/to/your/config:/config
+      # Named volume (recommended) — survives docker-compose down / up cycles.
+      # To use a bind-mount instead, comment the line below and uncomment the next:
+      - emailproxy-config:/config
+      # - /path/to/your/config:/config
     ports:
       - "1993:1993"
       - "1995:1995"
@@ -20,3 +23,6 @@ services:
       CACHE_STORE: /config/credstore.config
       LOCAL_SERVER_AUTH: "false"
       EXTERNAL_AUTH: "false"
+
+volumes:
+  emailproxy-config:
