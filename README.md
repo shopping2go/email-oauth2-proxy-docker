@@ -15,7 +15,13 @@ A Docker container running [Email OAuth 2.0 Proxy](https://github.com/simonrob/e
 
 The image ships with a default `emailproxy.config` template. On the **first start** the container automatically copies this template to your mounted `/config` directory if no config file is found there yet. Edit the created file to add your email server and account details. See the [upstream sample config](https://github.com/simonrob/email-oauth2-proxy/blob/main/emailproxy.config) for full documentation and provider-specific examples.
 
-> **Important:** Always mount a host directory (or a named Docker volume) at `/config`. Without a volume mount the config file is stored only inside the ephemeral container layer and all changes — including OAuth tokens written by the proxy — will be lost when the container is stopped or removed.
+> **Important:** Always mount a host directory (or a named Docker volume) at `/config`. Without a volume mount the config file is stored only inside the ephemeral container layer and all changes — including OAuth tokens written by the proxy — will be lost when the container is removed or recreated (for example during an upgrade or redeploy).
+>
+> When using a **named Docker volume**, ensure it is owned by the `emailproxy` user (UID/GID 1000) so the container can write into it on first start. Example:
+> ```bash
+> docker volume create emailproxy-config
+> docker run --rm -v emailproxy-config:/config alpine chown -R 1000:1000 /config
+> ```
 
 The config file must be named `emailproxy.config` and the file lives inside the directory mounted at `/config`.
 
