@@ -8,6 +8,9 @@ RUN useradd -r -u 1000 -m emailproxy && \
     mkdir -p /config && \
     chown emailproxy:emailproxy /config
 
+# Copy the default config template (stored outside /config so it is never affected by the volume)
+COPY emailproxy.config /default/emailproxy.config
+
 # Copy the entrypoint script
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
