@@ -15,15 +15,17 @@ A Docker container running [Email OAuth 2.0 Proxy](https://github.com/simonrob/e
 
 The image ships with a default `emailproxy.config` template. On the **first start** the container automatically copies this template to your mounted `/config` directory if no config file is found there yet. Edit the created file to add your email server and account details. See the [upstream sample config](https://github.com/simonrob/email-oauth2-proxy/blob/main/emailproxy.config) for full documentation and provider-specific examples.
 
-> **Important:** Always mount a host directory (or a named Docker volume) at `/config`. Without a volume mount the config file is stored only inside the ephemeral container layer and all changes — including OAuth tokens written by the proxy — will be lost when the container is removed or recreated (for example during an upgrade or redeploy).
+> **Important:** Always mount a host directory at `/config` using a **bind-mount**. Without a mount the config file is stored only inside the ephemeral container layer and all changes — including OAuth tokens written by the proxy — will be lost when the container is removed or recreated.
 >
-> When using a **named Docker volume**, ensure it is owned by the `emailproxy` user (UID/GID 1000) so the container can write into it on first start. Example:
+> Make sure the mounted directory is owned by the `emailproxy` user (UID/GID 1000) so the container can write into it:
 > ```bash
-> docker volume create emailproxy-config
-> docker run --rm -v emailproxy-config:/config alpine chown -R 1000:1000 /config
+> sudo mkdir -p /srv/emailproxy
+> sudo chown -R 1000:1000 /srv/emailproxy
 > ```
 
-The config file must be named `emailproxy.config` and the file lives inside the directory mounted at `/config`.
+> **Why no named Docker volume?** The `emailproxy` daemon rewrites its config file on every clean shutdown (to persist OAuth tokens). A Docker `VOLUME` declaration in the image — required for named volumes to be initialised correctly — causes Docker to re-initialise the volume contents from the image layer whenever a new container is created (e.g. after `docker compose up --build`). This would silently overwrite your config with the default template. Using a plain bind-mount avoids this entirely: Docker never touches the host directory contents, and your changes are always preserved.
+
+The config file must be named `emailproxy.config` and lives inside the directory mounted at `/config`.
 
 ### 2. Build the image locally
 
@@ -33,13 +35,13 @@ docker build -t email_oauth2_proxy_docker .
 
 ### 3. Run with Docker Compose
 
-Edit `docker-compose.yml` to configure the ports you need, then run:
+Adjust the bind-mount path in `docker-compose.yml` (default: `/srv/emailproxy`) and the ports you need, then run:
 
 ```bash
 docker compose up -d
 ```
 
-The default Compose file uses a **named volume** (`emailproxy-config`) so your configuration survives `docker compose down / up` cycles; ensure this volume has the correct ownership as described in [step 1](#1-prepare-your-configuration-file) before the first run. If you prefer a bind-mount, comment the named-volume line and uncomment the bind-mount line in `docker-compose.yml`.
+The default Compose file uses a **bind-mount** so your configuration is stored directly on the host and survives `docker compose down / up` and `docker compose up --build` cycles without ever being overwritten.
 
 ### 4. Run with Docker
 
@@ -51,7 +53,7 @@ docker run -d \
     -e LOGFILE=true \
     -e CACHE_STORE=/config/credstore.config \
     -e LOCAL_SERVER_AUTH=false \
-    -v /path/to/your/config:/config \
+    -v /srv/emailproxy:/config \
     -p 1993:1993 \
     -p 1587:1587 \
     email_oauth2_proxy_docker
@@ -61,11 +63,11 @@ docker run -d \
 
 ## 📂 Configuration volume
 
-Mount a directory from your host to `/config` inside the container. This is **required** to persist your configuration (including OAuth tokens) across container restarts and upgrades.
+Mount a host directory to `/config` inside the container using a **bind-mount**. This is **required** to persist your configuration (including OAuth tokens) across container restarts and upgrades.
 
 | Host path | Container path | Description |
 |-----------|---------------|-------------|
-| `/path/to/config/` | `/config` | Directory where `emailproxy.config` and optional credential/log files are stored |
+| `/srv/emailproxy/` | `/config` | Directory where `emailproxy.config` and optional credential/log files are stored |
 
 On the **first start** the container seeds `/config/emailproxy.config` from the built-in default template if the file does not already exist. On every **subsequent start** the existing file is left untouched, so any changes you make — and any tokens the proxy writes — are preserved.
 

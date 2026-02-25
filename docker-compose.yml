@@ -4,10 +4,12 @@ services:
     container_name: emailproxy
     restart: unless-stopped
     volumes:
-      # Named volume (recommended) — survives docker-compose down / up cycles.
-      # To use a bind-mount instead, comment the line below and uncomment the next:
-      - emailproxy-config:/config
-      # - /path/to/your/config:/config
+      # Bind-mount: maps a host directory into the container.
+      # Replace /srv/emailproxy with the actual path on your host.
+      - /srv/emailproxy:/config
+      # Alternative: named volume (uncomment the line below and comment the bind-mount above,
+      # then add a top-level "volumes: emailproxy-config:" section).
+      # - emailproxy-config:/config
     ports:
       - "1993:1993"
       - "1995:1995"
@@ -24,5 +26,3 @@ services:
       LOCAL_SERVER_AUTH: "false"
       EXTERNAL_AUTH: "false"
 
-volumes:
-  emailproxy-config:

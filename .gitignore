@@ -1,0 +1,13 @@
+# Ignore JetBrains IDE project files
+# See https://intellij-support.jetbrains.com/hc/en-us/articles/206544839 for details
+
+# JetBrains IDEs (IntelliJ IDEA, PyCharm, WebStorm, etc.)
+.idea/
+*.iml
+*.iws
+
+# Optional: keep workspace-specific files out of VCS
+*.ipr
+
+# End of .gitignore
+
