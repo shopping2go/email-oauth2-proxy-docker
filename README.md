@@ -39,7 +39,7 @@ Edit `docker-compose.yml` to configure the ports you need, then run:
 docker compose up -d
 ```
 
-The default Compose file uses a **named volume** (`emailproxy-config`) so your configuration survives `docker compose down / up` cycles. If you prefer a bind-mount, comment the named-volume line and uncomment the bind-mount line in `docker-compose.yml`.
+The default Compose file uses a **named volume** (`emailproxy-config`) so your configuration survives `docker compose down / up` cycles; ensure this volume has the correct ownership as described in [step 1](#1-prepare-your-configuration-file) before the first run. If you prefer a bind-mount, comment the named-volume line and uncomment the bind-mount line in `docker-compose.yml`.
 
 ### 4. Run with Docker
 
