@@ -1,8 +1,8 @@
-# 📧 email_oauth2_proxy_docker
+# 📧 email-oauth2-proxy-docker
 
-[![Build and Push Docker Image](https://github.com/shopping2go/email_oauth2_proxy_docker/actions/workflows/docker-build.yml/badge.svg)](https://github.com/shopping2go/email_oauth2_proxy_docker/actions/workflows/docker-build.yml)
+[![Build and Push Docker Image](https://github.com/shopping2go/email-oauth2-proxy-docker/actions/workflows/docker-build.yml/badge.svg)](https://github.com/shopping2go/email-oauth2-proxy-docker/actions/workflows/docker-build.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Docker](https://img.shields.io/badge/Docker-Container-2496ED?logo=docker&logoColor=white)](https://github.com/shopping2go/email_oauth2_proxy_docker/pkgs/container/email-oauth2-proxy-docker)
+[![Docker](https://img.shields.io/badge/Docker-Container-2496ED?logo=docker&logoColor=white)](https://github.com/shopping2go/email-oauth2-proxy-docker/pkgs/container/email-oauth2-proxy-docker)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 
 A Docker container running [Email OAuth 2.0 Proxy](https://github.com/simonrob/email-oauth2-proxy) in headless (`--no-gui`) mode on a Debian-based environment, with the configuration file exposed via a Docker volume.
@@ -30,7 +30,7 @@ The config file must be named `emailproxy.config` and lives inside the directory
 ### 2. Build the image locally
 
 ```bash
-docker build -t email_oauth2_proxy_docker .
+docker build -t email-oauth2-proxy-docker .
 ```
 
 ### 3. Run with Docker Compose
@@ -54,7 +54,7 @@ docker run -d \
     -v emailproxy-config:/config \
     -p 1993:1993 \
     -p 1587:1587 \
-    email_oauth2_proxy_docker
+    email-oauth2-proxy-docker
 ```
 
 ---
