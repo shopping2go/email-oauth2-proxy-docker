@@ -63,6 +63,7 @@ jobs:
 
       - name: Verify config is seeded on first run and preserved on restart
         run: |
+          set -e
           echo "🧪 Testing config persistence..."
           docker volume create test-emailproxy-config
           docker run --rm -v test-emailproxy-config:/config alpine chown -R 1000:1000 /config
@@ -72,7 +73,11 @@ jobs:
           sleep 3
           docker stop "$CID" && docker rm "$CID"
           docker run --rm -v test-emailproxy-config:/config alpine \
-            grep -q "Email OAuth 2.0 Proxy" /config/emailproxy.config
+            grep -q "Email OAuth 2.0 Proxy" /config/emailproxy.config || {
+              echo "❌ Config not seeded on first run. Config contents:";
+              docker run --rm -v test-emailproxy-config:/config alpine cat /config/emailproxy.config 2>/dev/null || echo "(file not found)";
+              exit 1;
+            }
           echo "✅ Config seeded on first run"
 
           # Simulate a user edit
@@ -84,7 +89,11 @@ jobs:
           sleep 3
           docker stop "$CID" && docker rm "$CID"
           docker run --rm -v test-emailproxy-config:/config alpine \
-            grep -q "# test-persistence-marker" /config/emailproxy.config
+            grep -q "# test-persistence-marker" /config/emailproxy.config || {
+              echo "❌ Config was overwritten on restart. Config contents:";
+              docker run --rm -v test-emailproxy-config:/config alpine cat /config/emailproxy.config 2>/dev/null || echo "(file not found)";
+              exit 1;
+            }
           echo "✅ Config preserved across restart"
 
           docker volume rm test-emailproxy-config
