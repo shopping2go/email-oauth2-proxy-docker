@@ -20,6 +20,8 @@ if [ ! -f "$CONFIG_FILE" ]; then
         echo "Make sure /config is mounted with permissions that allow the 'emailproxy' user (UID 1000) to write to it (for example, via a bind mount with correct ownership or a pre-chowned named volume)." >&2
         exit 1
     fi
+else
+    echo "Existing config found at $CONFIG_FILE — preserving as-is."
 fi
 
 args=(--no-gui --config-file "$CONFIG_FILE")

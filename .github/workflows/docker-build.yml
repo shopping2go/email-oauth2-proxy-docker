@@ -61,6 +61,35 @@ jobs:
             email-oauth2-proxy-docker-test:latest -c "import emailproxy; print('emailproxy OK')"
           echo "✅ Image verified!"
 
+      - name: Verify config is seeded on first run and preserved on restart
+        run: |
+          echo "🧪 Testing config persistence..."
+          docker volume create test-emailproxy-config
+          docker run --rm -v test-emailproxy-config:/config alpine chown -R 1000:1000 /config
+
+          # Run 1 — entrypoint should seed the default config
+          CID=$(docker run -d -v test-emailproxy-config:/config email-oauth2-proxy-docker-test:latest)
+          sleep 3
+          docker stop "$CID" && docker rm "$CID"
+          docker run --rm -v test-emailproxy-config:/config alpine \
+            grep -q "Email OAuth 2.0 Proxy" /config/emailproxy.config
+          echo "✅ Config seeded on first run"
+
+          # Simulate a user edit
+          docker run --rm -v test-emailproxy-config:/config alpine \
+            sh -c 'echo "# test-persistence-marker" >> /config/emailproxy.config'
+
+          # Run 2 — entrypoint must NOT overwrite the modified config
+          CID=$(docker run -d -v test-emailproxy-config:/config email-oauth2-proxy-docker-test:latest)
+          sleep 3
+          docker stop "$CID" && docker rm "$CID"
+          docker run --rm -v test-emailproxy-config:/config alpine \
+            grep -q "# test-persistence-marker" /config/emailproxy.config
+          echo "✅ Config preserved across restart"
+
+          docker volume rm test-emailproxy-config
+          echo "✅ Config persistence test passed!"
+
       - name: Build and push Docker image to both registries
         uses: docker/build-push-action@v6
         with:
