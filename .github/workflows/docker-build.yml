@@ -4,6 +4,8 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1'
 
 permissions:
   contents: read
@@ -48,8 +50,8 @@ jobs:
           push: false
           load: true
           tags: email-oauth2-proxy-docker-test:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          pull: true
+          no-cache: true
           platforms: linux/amd64
 
       - name: Verify image starts correctly
@@ -60,6 +62,64 @@ jobs:
           docker run --rm --entrypoint python \
             email-oauth2-proxy-docker-test:latest -c "import emailproxy; print('emailproxy OK')"
           echo "✅ Image verified!"
+
+      - name: Verify security-sensitive Python package versions
+        run: |
+          docker run --rm --entrypoint python \
+            email-oauth2-proxy-docker-test:latest -c '
+          import importlib.metadata as metadata
+          import sys
+
+          assert sys.version_info >= (3, 12, 16), sys.version
+          for package, minimum in {
+              "pip": "26.2.0",
+              "PyJWT": "2.15.0",
+              "cryptography": "50.0.0",
+          }.items():
+              actual = tuple(map(int, metadata.version(package).split(".")[:3]))
+              expected = tuple(map(int, minimum.split(".")))
+              assert actual >= expected, f"{package} {actual} is below {expected}"
+              print(f"{package} {actual} meets minimum {expected}")
+          '
+
+      - name: Verify patched Debian package versions
+        run: |
+          docker run --rm --entrypoint python \
+            email-oauth2-proxy-docker-test:latest -c '
+          import subprocess
+
+          minimum_versions = {
+              "apt": "3.0.4",
+              "dpkg": "1.22.22",
+              "gzip": "1.13-1+deb13u1",
+              "libapt-pkg7.0": "3.0.4",
+              "libc-bin": "2.41-12+deb13u6",
+              "libc6": "2.41-12+deb13u6",
+              "libcap2": "1:2.75-10+deb13u1",
+              "liblzma5": "5.8.1-1+deb13u1",
+              "libpcre2-8-0": "10.46-1~deb13u3",
+              "libsqlite3-0": "3.46.1-7+deb13u2",
+              "libssl3t64": "3.5.10-1~deb13u1",
+              "libsystemd0": "257.13-1~deb13u1",
+              "libudev1": "257.13-1~deb13u1",
+              "libzstd1": "1.5.7+dfsg-1+deb13u1",
+              "login": "2.41.5-0+deb13u1",
+              "openssl": "3.5.10-1~deb13u1",
+              "openssl-provider-legacy": "3.5.10-1~deb13u1",
+              "passwd": "1:4.17.5-0+deb13u1",
+              "perl-base": "5.40.1-6+deb13u1",
+              "sed": "4.9-2+deb13u1",
+              "zlib1g": "1:1.3.dfsg+really1.3.1-1+deb13u1",
+          }
+          for package, minimum in minimum_versions.items():
+              actual = subprocess.check_output(
+                  ["dpkg-query", "-W", "-f=${Version}", package], text=True
+              ).strip()
+              subprocess.run(
+                  ["dpkg", "--compare-versions", actual, "ge", minimum], check=True
+              )
+              print(f"{package} {actual} meets minimum {minimum}")
+          '
 
       - name: Verify config is seeded on first run and preserved on restart
         run: |
@@ -115,8 +175,8 @@ jobs:
             ghcr.io/shopping2go/email-oauth2-proxy-docker:${{ github.sha }}
             ${{ secrets.DOCKERHUB_USERNAME }}/email-oauth2-proxy-docker:latest
             ${{ secrets.DOCKERHUB_USERNAME }}/email-oauth2-proxy-docker:${{ steps.version.outputs.date_tag }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          pull: true
+          no-cache: true
           platforms: linux/amd64,linux/arm64
 
       - name: Update Docker Hub description

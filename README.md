@@ -30,7 +30,7 @@ The config file must be named `emailproxy.config` and lives inside the directory
 ### 2. Build the image locally
 
 ```bash
-docker build -t email-oauth2-proxy-docker .
+docker build --pull --no-cache -t email-oauth2-proxy-docker .
 ```
 
 ### 3. Run with Docker Compose

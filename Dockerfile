@@ -1,7 +1,18 @@
-FROM python:3.12-slim-trixie
+FROM python:3.12.16-slim-trixie
+
+# Apply current Debian security updates from the Trixie repositories
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
 # Install email-oauth2-proxy (core dependencies only; no GUI required)
-RUN pip install --no-cache-dir emailproxy==2025.10.4
+RUN python -m pip install --no-cache-dir --upgrade \
+    "pip>=26.2.0" \
+    "PyJWT>=2.15.0" \
+    "cryptography>=50.0.0" \
+    emailproxy==2025.10.4 \
+    && python -m pip check
 
 # Create a non-root user and the config directory
 RUN useradd -r -u 1000 -m emailproxy && \
